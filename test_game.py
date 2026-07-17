@@ -103,14 +103,15 @@ class TestDrawGrid:
         assert " @ " in output
 
     def test_grid_has_five_rows(self):
-        """The grid should produce 5 rows of output."""
+        """The grid should produce 5 rows of grid output (plus a score line)."""
         import io
         from contextlib import redirect_stdout
         f = io.StringIO()
         with redirect_stdout(f):
             game.draw_grid()
         lines = [line for line in f.getvalue().splitlines() if line.strip()]
-        assert len(lines) == 5
+        # 1 score line + 5 grid rows = 6 total non-empty lines
+        assert len(lines) == 6
 
 
 # --- Tests for main (game loop) ---
@@ -131,7 +132,7 @@ class TestMain:
 
     def test_move_right_then_quit(self):
         """Moving right once then quitting should put player at (1,0)."""
-        with patch("builtins.input", side_effect=["d", "quit"]):
+        with patch("builtins.input", side_effect=["", "d", "quit"]):
             with patch("game.clear_screen"):
                 with patch("game.draw_grid"):
                     game.main()

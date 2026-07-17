@@ -2,23 +2,44 @@
 # The player moves around a 5x5 grid using WASD keys.
 
 import os
+import random
 
 # --- Constants ---
 GRID_SIZE = 5
+WIN_SCORE = 10
 
 # --- Player State ---
 # The player's position as [column, row]
 # (0,0) is the top-left corner of the grid
 player_pos = [0, 0]
+score = 0
+collectible_pos = [0, 0]
+
+
+def spawn_collectible() -> None:
+    """Place the collectible at a random position that isn't the player."""
+    while True:
+        col = random.randint(0, GRID_SIZE - 1)
+        row = random.randint(0, GRID_SIZE - 1)
+        # Make sure we don't spawn on top of the player
+        if [col, row] != player_pos:
+            collectible_pos[0] = col
+            collectible_pos[1] = row
+            break
 
 
 def draw_grid() -> None:
-    """Draw the grid to the terminal with the player on it."""
+    """Draw the grid to the terminal with the player and collectible."""
+    print(f"  Score: {score}/{WIN_SCORE}")
+    print()
     for row in range(GRID_SIZE):
         for col in range(GRID_SIZE):
             if col == player_pos[0] and row == player_pos[1]:
-                # Player is here — print @ instead of a dot
+                # Player is here
                 print(" @ ", end="")
+            elif col == collectible_pos[0] and row == collectible_pos[1]:
+                # Collectible is here
+                print(" * ", end="")
             else:
                 # Empty cell
                 print(" . ", end="")
@@ -36,6 +57,8 @@ def move_player(direction: str) -> str:
     """Move the player in the given direction (w/a/s/d).
     Returns a status message to display to the player.
     """
+    global score
+
     # Calculate the new position based on the key pressed
     # W = up (row decreases), S = down (row increases)
     # A = left (col decreases), D = right (col increases)
@@ -57,14 +80,33 @@ def move_player(direction: str) -> str:
     # All good — update the position
     player_pos[0] = col
     player_pos[1] = row
+
+    # Check if the player landed on the collectible
+    if player_pos[0] == collectible_pos[0] and player_pos[1] == collectible_pos[1]:
+        score += 1
+        spawn_collectible()
+        return "You collected an item! +1 point!"
+
     return ""
+
+
+def reset_game() -> None:
+    """Reset all game state for a fresh game."""
+    global score
+    player_pos[0] = 0
+    player_pos[1] = 0
+    score = 0
+    spawn_collectible()
 
 
 def main() -> None:
     """Main game loop."""
+    reset_game()
+
     print("=== GRID GAME ===")
-    print("You are the @ symbol on the 5x5 grid.")
+    print("You are the @ symbol. Collect the * items!")
     print("Move with W/A/S/D. Type 'quit' to exit.\n")
+    input("Press Enter to start...")
 
     while True:
         # 1. Clear screen and draw the grid
@@ -84,6 +126,14 @@ def main() -> None:
             result = move_player(user_input)
             if result:
                 print(result)
+
+            # 5. Check win condition
+            if score >= WIN_SCORE:
+                clear_screen()
+                draw_grid()
+                print(f"YOU WIN! Final score: {score}/{WIN_SCORE}")
+                print("Congratulations, you collected them all!")
+                break
         else:
             print("Invalid input. Use W/A/S/D to move or 'quit' to exit.")
 
