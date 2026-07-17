@@ -14,6 +14,7 @@ WIN_SCORE = 10
 player_pos = [0, 0]
 score = 0
 collectible_pos = [0, 0]
+hazard_pos = [0, 0]
 
 
 def spawn_collectible() -> None:
@@ -25,6 +26,18 @@ def spawn_collectible() -> None:
         if [col, row] != player_pos:
             collectible_pos[0] = col
             collectible_pos[1] = row
+            break
+
+
+def spawn_hazard() -> None:
+    """Place the hazard at a random position that isn't the player or collectible."""
+    while True:
+        col = random.randint(0, GRID_SIZE - 1)
+        row = random.randint(0, GRID_SIZE - 1)
+        # Don't spawn on the player or the collectible
+        if [col, row] != player_pos and [col, row] != collectible_pos:
+            hazard_pos[0] = col
+            hazard_pos[1] = row
             break
 
 
@@ -40,6 +53,9 @@ def draw_grid() -> None:
             elif col == collectible_pos[0] and row == collectible_pos[1]:
                 # Collectible is here
                 print(" * ", end="")
+            elif col == hazard_pos[0] and row == hazard_pos[1]:
+                # Hazard is here
+                print(" X ", end="")
             else:
                 # Empty cell
                 print(" . ", end="")
@@ -56,6 +72,7 @@ def clear_screen() -> None:
 def move_player(direction: str) -> str:
     """Move the player in the given direction (w/a/s/d).
     Returns a status message to display to the player.
+    Returns 'GAME_OVER' if the player hits a hazard.
     """
     global score
 
@@ -81,6 +98,10 @@ def move_player(direction: str) -> str:
     player_pos[0] = col
     player_pos[1] = row
 
+    # Check if the player hit the hazard
+    if player_pos[0] == hazard_pos[0] and player_pos[1] == hazard_pos[1]:
+        return "GAME_OVER"
+
     # Check if the player landed on the collectible
     if player_pos[0] == collectible_pos[0] and player_pos[1] == collectible_pos[1]:
         score += 1
@@ -97,6 +118,7 @@ def reset_game() -> None:
     player_pos[1] = 0
     score = 0
     spawn_collectible()
+    spawn_hazard()
 
 
 def main() -> None:
@@ -104,7 +126,7 @@ def main() -> None:
     reset_game()
 
     print("=== GRID GAME ===")
-    print("You are the @ symbol. Collect the * items!")
+    print("You are the @ symbol. Collect the * items, avoid the X hazard!")
     print("Move with W/A/S/D. Type 'quit' to exit.\n")
     input("Press Enter to start...")
 
@@ -124,7 +146,13 @@ def main() -> None:
         # 4. Handle movement with WASD
         if user_input in ("w", "a", "s", "d"):
             result = move_player(user_input)
-            if result:
+
+            if result == "GAME_OVER":
+                clear_screen()
+                draw_grid()
+                print("GAME OVER!")
+                break
+            elif result:
                 print(result)
 
             # 5. Check win condition

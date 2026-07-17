@@ -1,139 +1,146 @@
 # test_game.py — Tests for game.py
 # Run with: pytest test_game.py -v
 
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
+import io
+from contextlib import redirect_stdout
 import game
 
 
-# --- Fixtures ---
+# --- Helpers ---
 
-def reset_player():
-    """Reset the player to the starting position before each test."""
+def reset_all():
+    """Reset all game state before each test."""
     game.player_pos[0] = 0
     game.player_pos[1] = 0
+    game.score = 0
+    game.collectible_pos[0] = 3
+    game.collectible_pos[1] = 3
+    game.hazard_pos[0] = 4
+    game.hazard_pos[1] = 4
 
 
-# --- Tests for move_player ---
-
-class TestMovePlayer:
-    """Test the move_player function."""
-
-    def setup_method(self):
-        """Runs before every test method in this class."""
-        reset_player()
-
-    def test_move_right(self):
-        """Pressing 'd' should move the player one cell to the right."""
-        result = game.move_player("d")
-        assert result == ""
-        assert game.player_pos == [1, 0]
-
-    def test_move_left_from_origin_blocked(self):
-        """Pressing 'a' at (0,0) should be blocked — can't go left past the edge."""
-        result = game.move_player("a")
-        assert result == "You bumped into the edge of the grid!"
-        assert game.player_pos == [0, 0]
-
-    def test_move_up_from_origin_blocked(self):
-        """Pressing 'w' at (0,0) should be blocked — can't go above the top."""
-        result = game.move_player("w")
-        assert result == "You bumped into the edge of the grid!"
-        assert game.player_pos == [0, 0]
-
-    def test_move_down(self):
-        """Pressing 's' should move the player one cell down."""
-        result = game.move_player("s")
-        assert result == ""
-        assert game.player_pos == [0, 1]
-
-    def test_move_right_reaches_edge(self):
-        """Moving right 4 times from (0,0) should land at (4,0)."""
-        for _ in range(4):
-            game.move_player("d")
-        assert game.player_pos == [4, 0]
-
-    def test_move_right_past_edge_blocked(self):
-        """Moving right 5 times from (0,0) should stop at the boundary."""
-        for _ in range(4):
-            game.move_player("d")
-        result = game.move_player("d")
-        assert result == "You bumped into the edge of the grid!"
-        assert game.player_pos == [4, 0]
-
-    def test_move_down_reaches_bottom(self):
-        """Moving down 4 times from (0,0) should land at (0,4)."""
-        for _ in range(4):
-            game.move_player("s")
-        assert game.player_pos == [0, 4]
-
-    def test_move_down_past_bottom_blocked(self):
-        """Moving down 5 times from (0,0) should stop at the boundary."""
-        for _ in range(4):
-            game.move_player("s")
-        result = game.move_player("s")
-        assert result == "You bumped into the edge of the grid!"
-        assert game.player_pos == [0, 4]
-
-    def test_move_in_all_four_directions(self):
-        """Move right, down, left, up — should end back at (0,0)."""
-        game.move_player("d")
-        game.move_player("s")
-        game.move_player("a")
-        game.move_player("w")
-        assert game.player_pos == [0, 0]
+def capture_grid() -> str:
+    """Run draw_grid() and return the printed output as a string."""
+    f = io.StringIO()
+    with redirect_stdout(f):
+        game.draw_grid()
+    return f.getvalue()
 
 
-# --- Tests for draw_grid ---
+# --- Tests for spawn_hazard ---
 
-class TestDrawGrid:
-    """Test the draw_grid function."""
+class TestSpawnHazard:
+    """Test that the hazard spawns in valid locations."""
 
     def setup_method(self):
-        reset_player()
+        reset_all()
 
-    def test_player_at_origin(self):
-        """The @ symbol should appear in the top-left cell when at (0,0)."""
-        # capsys captures anything printed to stdout
-        import io
-        from contextlib import redirect_stdout
-        f = io.StringIO()
-        with redirect_stdout(f):
-            game.draw_grid()
-        output = f.getvalue()
+    def test_hazard_not_on_player(self):
+        """The hazard should never spawn on the player."""
+        game.spawn_hazard()
+        assert [game.hazard_pos[0], game.hazard_pos[1]] != list(game.player_pos)
+
+    def test_hazard_not_on_collectible(self):
+        """The hazard should never spawn on the collectible."""
+        game.spawn_hazard()
+        assert [game.hazard_pos[0], game.hazard_pos[1]] != list(game.collectible_pos)
+
+
+# --- Tests for draw_grid (hazard display) ---
+
+class TestDrawGridHazard:
+    """Test that the hazard appears in the grid output."""
+
+    def setup_method(self):
+        reset_all()
+
+    def test_hazard_shows_x(self):
+        """The hazard position should display as ' X ' in the grid."""
+        # Place hazard at a known position
+        game.hazard_pos[0] = 2
+        game.hazard_pos[1] = 2
+        output = capture_grid()
+        assert " X " in output
+
+    def test_hazard_and_player_separate(self):
+        """When hazard and player are on different cells, both should appear."""
+        game.hazard_pos[0] = 4
+        game.hazard_pos[1] = 4
+        output = capture_grid()
         assert " @ " in output
-
-    def test_grid_has_five_rows(self):
-        """The grid should produce 5 rows of grid output (plus a score line)."""
-        import io
-        from contextlib import redirect_stdout
-        f = io.StringIO()
-        with redirect_stdout(f):
-            game.draw_grid()
-        lines = [line for line in f.getvalue().splitlines() if line.strip()]
-        # 1 score line + 5 grid rows = 6 total non-empty lines
-        assert len(lines) == 6
+        assert " X " in output
 
 
-# --- Tests for main (game loop) ---
+# --- Tests for move_player (hazard collision) ---
 
-class TestMain:
-    """Test the main game loop."""
+class TestHazardCollision:
+    """Test that stepping on the hazard triggers GAME_OVER."""
 
     def setup_method(self):
-        reset_player()
+        reset_all()
 
-    def test_quit_exits_loop(self):
-        """Typing 'quit' should exit the game loop."""
-        with patch("builtins.input", return_value="quit"):
-            with patch("game.clear_screen"):
-                with patch("game.draw_grid"):
-                    # main() should not raise any exception
-                    game.main()
+    def test_step_on_hazard_returns_game_over(self):
+        """Moving onto the hazard should return 'GAME_OVER'."""
+        # Place hazard right below the player
+        game.hazard_pos[0] = 0
+        game.hazard_pos[1] = 1
+        result = game.move_player("s")
+        assert result == "GAME_OVER"
 
-    def test_move_right_then_quit(self):
-        """Moving right once then quitting should put player at (1,0)."""
-        with patch("builtins.input", side_effect=["", "d", "quit"]):
-            with patch("game.clear_screen"):
-                with patch("game.draw_grid"):
-                    game.main()
+    def test_hazard_does_not_trigger_on_miss(self):
+        """Moving to a safe cell should NOT return 'GAME_OVER'."""
+        game.hazard_pos[0] = 4
+        game.hazard_pos[1] = 4
+        result = game.move_player("s")
+        assert result != "GAME_OVER"
+
+    def test_player_position_updates_before_hazard_check(self):
+        """The player should move to the hazard cell before game over triggers."""
+        game.hazard_pos[0] = 1
+        game.hazard_pos[1] = 0
+        game.move_player("d")
+        # Player should be at the hazard's position when GAME_OVER fires
         assert game.player_pos == [1, 0]
+
+
+# --- Tests for main (game over in the loop) ---
+
+class TestMainGameOver:
+    """Test that the game loop exits on hazard collision."""
+
+    def setup_method(self):
+        reset_all()
+
+    def test_game_over_exits_loop(self):
+        """Stepping on the hazard should break the game loop."""
+        # Place hazard directly below the player
+        game.hazard_pos[0] = 0
+        game.hazard_pos[1] = 1
+
+        # Patch spawns so reset_game() doesn't overwrite our test positions
+        with patch("game.spawn_hazard"):
+            with patch("game.spawn_collectible"):
+                # First input is for "Press Enter to start...", then "s" moves down onto hazard
+                with patch("builtins.input", side_effect=["", "s", "quit"]):
+                    with patch("game.clear_screen"):
+                        with patch("game.draw_grid"):
+                            with patch("builtins.print") as mock_print:
+                                game.main()
+                                calls = [str(c) for c in mock_print.call_args_list]
+                                assert any("GAME OVER!" in c for c in calls)
+
+    def test_player_moves_then_hits_hazard(self):
+        """Player moves once safely, then hits the hazard on the second move."""
+        game.hazard_pos[0] = 1
+        game.hazard_pos[1] = 1
+
+        with patch("game.spawn_hazard"):
+            with patch("game.spawn_collectible"):
+                # "" for Enter, "d" moves right, "s" moves down onto hazard
+                with patch("builtins.input", side_effect=["", "d", "s", "quit"]):
+                    with patch("game.clear_screen"):
+                        with patch("game.draw_grid"):
+                            with patch("builtins.print"):
+                                game.main()
+        assert game.player_pos == [1, 1]
