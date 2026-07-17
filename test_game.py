@@ -55,20 +55,20 @@ class TestDrawGridHazard:
     def setup_method(self):
         reset_all()
 
-    def test_hazard_shows_x(self):
-        """The hazard position should display as ' X ' in the grid."""
+    def test_hazard_shows_lava(self):
+        """The hazard position should display the lava cliff emoji in the grid."""
         game.hazard_pos[0] = 2
         game.hazard_pos[1] = 2
         output = capture_grid()
-        assert " X " in output
+        assert game.LAVA in output
 
     def test_hazard_and_player_separate(self):
         """When hazard and player are on different cells, both should appear."""
         game.hazard_pos[0] = 4
         game.hazard_pos[1] = 4
         output = capture_grid()
-        assert " @ " in output
-        assert " X " in output
+        assert game.PLAYER in output
+        assert game.LAVA in output
 
 
 # --- Tests for move_player (hazard collision) ---
@@ -177,7 +177,7 @@ class TestMainGameOver:
                             with patch("builtins.print") as mock_print:
                                 game.main()
                                 calls = [str(c) for c in mock_print.call_args_list]
-                                assert any("Thanks for playing!" in c for c in calls)
+                                assert any("Farewell, Dragon Trainer!" in c for c in calls)
 
     def test_player_moves_then_hits_hazard(self):
         """Player moves once safely, then hits the hazard on the second move."""

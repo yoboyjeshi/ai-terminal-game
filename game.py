@@ -1,5 +1,5 @@
-# game.py — A basic 5x5 grid game
-# The player moves around a 5x5 grid using WASD keys.
+# game.py — Dragon Academy
+# Navigate the volcanic highlands, collect dragon eggs, avoid lava cliffs.
 
 import os
 import random
@@ -7,6 +7,12 @@ import random
 # --- Constants ---
 GRID_SIZE = 5
 WIN_SCORE = 10
+
+# --- Theme Assets ---
+PLAYER = "\U0001f9d1\u200d\U0001f33e"      # 🧑‍🌾 Dragon Trainer
+EGG = "\U0001f95a"                          # 🥚 Dragon Egg
+LAVA = "\U0001f30b"                          # 🌋 Lava Cliff
+GROUND = "\U0001faa8"                        # 🪨 Volcanic Rock (empty cell)
 
 # --- Player State ---
 # The player's position as [column, row]
@@ -42,23 +48,23 @@ def spawn_hazard() -> None:
 
 
 def draw_grid() -> None:
-    """Draw the grid to the terminal with the player and collectible."""
-    print(f"  Score: {score}/{WIN_SCORE}")
+    """Draw the volcanic grid with the trainer, eggs, and lava cliffs."""
+    print(f"  Dragon Eggs: {score}/{WIN_SCORE}")
     print()
     for row in range(GRID_SIZE):
         for col in range(GRID_SIZE):
             if col == player_pos[0] and row == player_pos[1]:
-                # Player is here
-                print(" @ ", end="")
+                # Dragon Trainer is here
+                print(f" {PLAYER} ", end="")
             elif col == collectible_pos[0] and row == collectible_pos[1]:
-                # Collectible is here
-                print(" * ", end="")
+                # Dragon Egg is here
+                print(f" {EGG} ", end="")
             elif col == hazard_pos[0] and row == hazard_pos[1]:
-                # Hazard is here
-                print(" X ", end="")
+                # Lava Cliff is here
+                print(f" {LAVA} ", end="")
             else:
-                # Empty cell
-                print(" . ", end="")
+                # Volcanic ground
+                print(f" {GROUND} ", end="")
         # Move to the next line after each row
         print()
     print()
@@ -92,7 +98,7 @@ def move_player(direction: str) -> str:
 
     # Check if the new position is inside the grid boundaries
     if col < 0 or col >= GRID_SIZE or row < 0 or row >= GRID_SIZE:
-        return "You bumped into the edge of the grid!"
+        return "A wall of volcanic rock blocks your path!"
 
     # All good — update the position
     player_pos[0] = col
@@ -106,7 +112,7 @@ def move_player(direction: str) -> str:
     if player_pos[0] == collectible_pos[0] and player_pos[1] == collectible_pos[1]:
         score += 1
         spawn_collectible()
-        return "You collected an item! +1 point!"
+        return "You found a dragon egg! +1 point!"
 
     return ""
 
@@ -137,10 +143,19 @@ def ask_play_again() -> bool:
 
 def main() -> None:
     """Main game loop with restart support."""
-    print("=== GRID GAME ===")
-    print("You are the @ symbol. Collect the * items, avoid the X hazard!")
-    print("Move with W/A/S/D. Type 'quit' to exit.\n")
-    input("Press Enter to start...")
+    print("========================================")
+    print("       DRAGON ACADEMY")
+    print("========================================")
+    print("You are a novice dragon rider training")
+    print("in the volcanic highlands.")
+    print()
+    print(f"Collect the {EGG} dragon eggs hidden")
+    print("across the terrain, but beware of the")
+    print(f"{LAVA} lava cliffs!")
+    print()
+    print("Move with W/A/S/D. Type 'quit' to exit.")
+    print("========================================")
+    input("Press Enter to begin your training...")
 
     # Outer loop — handles restarting the game
     while True:
@@ -157,7 +172,7 @@ def main() -> None:
 
             # 3. Check if the player wants to quit
             if user_input == "quit":
-                print("Thanks for playing!")
+                print("Farewell, Dragon Trainer!")
                 return
 
             # 4. Handle movement with WASD
@@ -167,7 +182,8 @@ def main() -> None:
                 if result == "GAME_OVER":
                     clear_screen()
                     draw_grid()
-                    print("GAME OVER!")
+                    print("A lava cliff crumbled beneath you!")
+                    print("GAME OVER! Your training has ended.")
                     break  # Exit inner loop → post-game prompt
 
                 if result:
@@ -177,17 +193,18 @@ def main() -> None:
                 if score >= WIN_SCORE:
                     clear_screen()
                     draw_grid()
-                    print(f"YOU WIN! Final score: {score}/{WIN_SCORE}")
-                    print("Congratulations, you collected them all!")
+                    print(f"YOU WIN! Dragon Eggs collected: {score}/{WIN_SCORE}")
+                    print("A baby dragon hatches and bonds with you!")
+                    print("Congratulations, Dragon Trainer!")
                     break  # Exit inner loop → post-game prompt
             else:
-                print("Invalid input. Use W/A/S/D to move or 'quit' to exit.")
+                print("Invalid command. Use W/A/S/D to move or 'quit' to exit.")
 
         # Post-game prompt — ask to restart or exit
         if ask_play_again():
-            print("\nStarting a new game...\n")
+            print("\nA new training session begins...\n")
         else:
-            print("Thanks for playing!")
+            print("Farewell, Dragon Trainer!")
             return
 
 
