@@ -1,0 +1,92 @@
+# game.py — A basic 5x5 grid game
+# The player moves around a 5x5 grid using WASD keys.
+
+import os
+
+# --- Constants ---
+GRID_SIZE = 5
+
+# --- Player State ---
+# The player's position as [column, row]
+# (0,0) is the top-left corner of the grid
+player_pos = [0, 0]
+
+
+def draw_grid() -> None:
+    """Draw the grid to the terminal with the player on it."""
+    for row in range(GRID_SIZE):
+        for col in range(GRID_SIZE):
+            if col == player_pos[0] and row == player_pos[1]:
+                # Player is here — print @ instead of a dot
+                print(" @ ", end="")
+            else:
+                # Empty cell
+                print(" . ", end="")
+        # Move to the next line after each row
+        print()
+    print()
+
+
+def clear_screen() -> None:
+    """Clear the terminal so the grid re-renders cleanly."""
+    os.system("cls" if os.name == "nt" else "clear")
+
+
+def move_player(direction: str) -> str:
+    """Move the player in the given direction (w/a/s/d).
+    Returns a status message to display to the player.
+    """
+    # Calculate the new position based on the key pressed
+    # W = up (row decreases), S = down (row increases)
+    # A = left (col decreases), D = right (col increases)
+    col, row = player_pos[0], player_pos[1]
+
+    if direction == "w":
+        row -= 1
+    elif direction == "s":
+        row += 1
+    elif direction == "a":
+        col -= 1
+    elif direction == "d":
+        col += 1
+
+    # Check if the new position is inside the grid boundaries
+    if col < 0 or col >= GRID_SIZE or row < 0 or row >= GRID_SIZE:
+        return "You bumped into the edge of the grid!"
+
+    # All good — update the position
+    player_pos[0] = col
+    player_pos[1] = row
+    return ""
+
+
+def main() -> None:
+    """Main game loop."""
+    print("=== GRID GAME ===")
+    print("You are the @ symbol on the 5x5 grid.")
+    print("Move with W/A/S/D. Type 'quit' to exit.\n")
+
+    while True:
+        # 1. Clear screen and draw the grid
+        clear_screen()
+        draw_grid()
+
+        # 2. Get input from the player
+        user_input = input("Action > ").strip().lower()
+
+        # 3. Check if the player wants to quit
+        if user_input == "quit":
+            print("Thanks for playing!")
+            break
+
+        # 4. Handle movement with WASD
+        if user_input in ("w", "a", "s", "d"):
+            result = move_player(user_input)
+            if result:
+                print(result)
+        else:
+            print("Invalid input. Use W/A/S/D to move or 'quit' to exit.")
+
+
+if __name__ == "__main__":
+    main()
