@@ -121,49 +121,74 @@ def reset_game() -> None:
     spawn_hazard()
 
 
-def main() -> None:
-    """Main game loop."""
-    reset_game()
+def ask_play_again() -> bool:
+    """Ask the player if they want to play again.
+    Returns True for 'y', False for 'n'.
+    Keeps asking until they give a valid answer.
+    """
+    while True:
+        choice = input("Play again? (y/n) > ").strip().lower()
+        if choice == "y":
+            return True
+        elif choice == "n":
+            return False
+        print("Invalid input. Please enter 'y' or 'n'.")
 
+
+def main() -> None:
+    """Main game loop with restart support."""
     print("=== GRID GAME ===")
     print("You are the @ symbol. Collect the * items, avoid the X hazard!")
     print("Move with W/A/S/D. Type 'quit' to exit.\n")
     input("Press Enter to start...")
 
+    # Outer loop — handles restarting the game
     while True:
-        # 1. Clear screen and draw the grid
-        clear_screen()
-        draw_grid()
+        reset_game()
 
-        # 2. Get input from the player
-        user_input = input("Action > ").strip().lower()
+        # Inner loop — the actual gameplay
+        while True:
+            # 1. Clear screen and draw the grid
+            clear_screen()
+            draw_grid()
 
-        # 3. Check if the player wants to quit
-        if user_input == "quit":
-            print("Thanks for playing!")
-            break
+            # 2. Get input from the player
+            user_input = input("Action > ").strip().lower()
 
-        # 4. Handle movement with WASD
-        if user_input in ("w", "a", "s", "d"):
-            result = move_player(user_input)
+            # 3. Check if the player wants to quit
+            if user_input == "quit":
+                print("Thanks for playing!")
+                return
 
-            if result == "GAME_OVER":
-                clear_screen()
-                draw_grid()
-                print("GAME OVER!")
-                break
-            elif result:
-                print(result)
+            # 4. Handle movement with WASD
+            if user_input in ("w", "a", "s", "d"):
+                result = move_player(user_input)
 
-            # 5. Check win condition
-            if score >= WIN_SCORE:
-                clear_screen()
-                draw_grid()
-                print(f"YOU WIN! Final score: {score}/{WIN_SCORE}")
-                print("Congratulations, you collected them all!")
-                break
+                if result == "GAME_OVER":
+                    clear_screen()
+                    draw_grid()
+                    print("GAME OVER!")
+                    break  # Exit inner loop → post-game prompt
+
+                if result:
+                    print(result)
+
+                # 5. Check win condition
+                if score >= WIN_SCORE:
+                    clear_screen()
+                    draw_grid()
+                    print(f"YOU WIN! Final score: {score}/{WIN_SCORE}")
+                    print("Congratulations, you collected them all!")
+                    break  # Exit inner loop → post-game prompt
+            else:
+                print("Invalid input. Use W/A/S/D to move or 'quit' to exit.")
+
+        # Post-game prompt — ask to restart or exit
+        if ask_play_again():
+            print("\nStarting a new game...\n")
         else:
-            print("Invalid input. Use W/A/S/D to move or 'quit' to exit.")
+            print("Thanks for playing!")
+            return
 
 
 if __name__ == "__main__":

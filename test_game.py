@@ -57,7 +57,6 @@ class TestDrawGridHazard:
 
     def test_hazard_shows_x(self):
         """The hazard position should display as ' X ' in the grid."""
-        # Place hazard at a known position
         game.hazard_pos[0] = 2
         game.hazard_pos[1] = 2
         output = capture_grid()
@@ -82,7 +81,6 @@ class TestHazardCollision:
 
     def test_step_on_hazard_returns_game_over(self):
         """Moving onto the hazard should return 'GAME_OVER'."""
-        # Place hazard right below the player
         game.hazard_pos[0] = 0
         game.hazard_pos[1] = 1
         result = game.move_player("s")
@@ -100,35 +98,86 @@ class TestHazardCollision:
         game.hazard_pos[0] = 1
         game.hazard_pos[1] = 0
         game.move_player("d")
-        # Player should be at the hazard's position when GAME_OVER fires
         assert game.player_pos == [1, 0]
 
 
-# --- Tests for main (game over in the loop) ---
+# --- Tests for ask_play_again ---
+
+class TestAskPlayAgain:
+    """Test the post-game prompt function."""
+
+    def test_play_again_returns_true(self):
+        """Entering 'y' should return True."""
+        with patch("builtins.input", return_value="y"):
+            assert game.ask_play_again() is True
+
+    def test_dont_play_again_returns_false(self):
+        """Entering 'n' should return False."""
+        with patch("builtins.input", return_value="n"):
+            assert game.ask_play_again() is False
+
+    def test_play_again_accepts_uppercase(self):
+        """'Y' should also return True."""
+        with patch("builtins.input", return_value="Y"):
+            assert game.ask_play_again() is True
+
+    def test_invalid_then_valid(self):
+        """Invalid input should be rejected, then valid input accepted."""
+        with patch("builtins.input", side_effect=["maybe", "y"]):
+            assert game.ask_play_again() is True
+
+
+# --- Tests for main (game over + restart) ---
 
 class TestMainGameOver:
-    """Test that the game loop exits on hazard collision."""
+    """Test the game loop exits on hazard collision and handles restart."""
 
     def setup_method(self):
         reset_all()
 
     def test_game_over_exits_loop(self):
         """Stepping on the hazard should break the game loop."""
-        # Place hazard directly below the player
         game.hazard_pos[0] = 0
         game.hazard_pos[1] = 1
 
-        # Patch spawns so reset_game() doesn't overwrite our test positions
         with patch("game.spawn_hazard"):
             with patch("game.spawn_collectible"):
-                # First input is for "Press Enter to start...", then "s" moves down onto hazard
-                with patch("builtins.input", side_effect=["", "s", "quit"]):
+                # "" for Enter, "s" onto hazard, "n" to not replay
+                with patch("builtins.input", side_effect=["", "s", "n"]):
                     with patch("game.clear_screen"):
                         with patch("game.draw_grid"):
                             with patch("builtins.print") as mock_print:
                                 game.main()
                                 calls = [str(c) for c in mock_print.call_args_list]
                                 assert any("GAME OVER!" in c for c in calls)
+
+    def test_game_over_then_play_again(self):
+        """After game over, choosing 'y' should restart the game."""
+        game.hazard_pos[0] = 0
+        game.hazard_pos[1] = 1
+
+        with patch("game.spawn_hazard"):
+            with patch("game.spawn_collectible"):
+                # "" for Enter, "s" onto hazard, "y" to replay, "quit" to exit
+                with patch("builtins.input", side_effect=["", "s", "y", "quit"]):
+                    with patch("game.clear_screen"):
+                        with patch("game.draw_grid"):
+                            with patch("builtins.print"):
+                                game.main()
+        # After restart, score should be reset to 0
+        assert game.score == 0
+
+    def test_quit_exits_immediately(self):
+        """Typing 'quit' should exit without showing the play again prompt."""
+        with patch("game.spawn_hazard"):
+            with patch("game.spawn_collectible"):
+                with patch("builtins.input", side_effect=["", "quit"]):
+                    with patch("game.clear_screen"):
+                        with patch("game.draw_grid"):
+                            with patch("builtins.print") as mock_print:
+                                game.main()
+                                calls = [str(c) for c in mock_print.call_args_list]
+                                assert any("Thanks for playing!" in c for c in calls)
 
     def test_player_moves_then_hits_hazard(self):
         """Player moves once safely, then hits the hazard on the second move."""
@@ -137,8 +186,8 @@ class TestMainGameOver:
 
         with patch("game.spawn_hazard"):
             with patch("game.spawn_collectible"):
-                # "" for Enter, "d" moves right, "s" moves down onto hazard
-                with patch("builtins.input", side_effect=["", "d", "s", "quit"]):
+                # "" for Enter, "d" right, "s" down onto hazard, "n" to exit
+                with patch("builtins.input", side_effect=["", "d", "s", "n"]):
                     with patch("game.clear_screen"):
                         with patch("game.draw_grid"):
                             with patch("builtins.print"):
